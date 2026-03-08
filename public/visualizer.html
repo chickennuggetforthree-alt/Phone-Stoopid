@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Gyro Arcade</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:#000;font-family:'Courier New',monospace;overflow:hidden;height:100vh}
+    canvas{display:block;position:fixed;inset:0}
+    #topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:linear-gradient(to bottom,#000000dd,transparent);pointer-events:none;z-index:10}
+    .logo{font-size:.7rem;letter-spacing:.35em;text-transform:uppercase;color:#ff00ff;text-shadow:0 0 10px #ff00ff}
+    .conn{display:flex;align-items:center;gap:6px;font-size:.6rem;letter-spacing:.1em;color:#444}
+    .dot{width:7px;height:7px;border-radius:50%;background:#333;transition:background .3s}
+    .dot.live{background:#00ffff;box-shadow:0 0 6px #00ffff;animation:pulse 2s infinite}
+    .dot.err{background:#ff0044}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+    #counter{position:fixed;top:40px;right:16px;font-size:.6rem;color:#ff00ff;letter-spacing:.1em;text-shadow:0 0 8px #ff00ff;z-index:10;pointer-events:none}
+    #phonelist{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:10;pointer-events:none;max-height:85vh;overflow:hidden}
+    .phonecard{background:#000000cc;border-radius:6px;padding:6px 10px;min-width:90px;border-left:2px solid #333}
+    .pcname{font-size:.58rem;font-weight:bold;letter-spacing:.05em;margin-bottom:1px;text-shadow:0 0 6px currentColor}
+    .pcval{font-size:.5rem;color:#333;letter-spacing:.05em}
+    #fps{position:fixed;bottom:10px;left:12px;font-size:.52rem;color:#222;pointer-events:none;z-index:10}
+    #waiting{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000;transition:opacity .6s;z-index:20}
+    #waiting h2{font-size:1rem;letter-spacing:.3em;text-transform:uppercase;color:#ff00ff;margin-bottom:8px;text-shadow:0 0 20px #ff00ff,0 0 40px #ff00ff}
+    #waiting p{font-size:.6rem;color:#444;letter-spacing:.15em}
+    #waiting .sub{font-size:.55rem;color:#222;margin-top:6px;letter-spacing:.1em}
+    .spin{width:32px;height:32px;border:2px solid #111;border-top-color:#ff00ff;border-right-color:#00ffff;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px;box-shadow:0 0 12px #ff00ff44}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+<div id="waiting"><div class="spin"></div><h2>INSERT COIN</h2><p>Open phone.html on any device to join</p><p class="sub">Tilt your phone to move</p></div>
+<canvas id="c"></canvas>
+<div id="topbar">
+  <div class="logo">▶ GYRO ARCADE</div>
+  <div class="conn"><div class="dot" id="dot"></div><span id="connTxt">Connecting...</span></div>
+</div>
+<div id="counter">0 PLAYERS</div>
+<div id="phonelist"></div>
+<div id="fps">-- fps</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════
+// RENDERER
+// ═══════════════════════════════════════════════════════
+const canvas   = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000005);
+scene.fog = new THREE.FogExp2(0x000005, 0.045);
+
+const cam3d = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 120);
+cam3d.position.set(0, 6, 11);
+cam3d.lookAt(0, 0, 0);
+
+window.addEventListener("resize", () => {
+  cam3d.aspect = innerWidth/innerHeight;
+  cam3d.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ── Lights ────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x050010, 5));
+const sunLight = new THREE.DirectionalLight(0xffffff, 0.6);
+sunLight.position.set(4, 10, 5);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048,2048);
+sunLight.shadow.camera.left=sunLight.shadow.camera.bottom=-12;
+sunLight.shadow.camera.right=sunLight.shadow.camera.top=12;
+scene.add(sunLight);
+
+const neonColors = [0xff00ff, 0x00ffff, 0xff6600, 0x00ff88];
+const neonLights = neonColors.map((col, i) => {
+  const l = new THREE.PointLight(col, 1.8, 22);
+  const a = (i/neonColors.length)*Math.PI*2;
+  l.position.set(Math.cos(a)*8, 2, Math.sin(a)*8);
+  scene.add(l);
+  return l;
+});
+
+// ── ROOM ──────────────────────────────────────────────
+const ROOM = { w:9, h:5.5, d:9 };
+
+// Walls
+const wallMat = new THREE.MeshPhongMaterial({ color:0x020008, specular:0x220033, shininess:40, side:THREE.BackSide });
+scene.add(new THREE.Mesh(new THREE.BoxGeometry(ROOM.w*2, ROOM.h*2, ROOM.d*2), wallMat));
+
+// Floor & ceiling grids
+function addGrid(y, color, size, divs, opacity) {
+  const g = new THREE.GridHelper(size, divs, color, color);
+  g.position.y = y;
+  const mat = Array.isArray(g.material) ? g.material : [g.material];
+  mat.forEach(m=>{ m.transparent=true; m.opacity=opacity; });
+  scene.add(g);
+}
+addGrid(-ROOM.h+0.01, 0xff00ff, ROOM.w*2, 18, 0.4);
+addGrid( ROOM.h-0.01, 0x00ffff, ROOM.w*2, 18, 0.25);
+
+// Neon edge strips
+function neonLine(x1,y1,z1,x2,y2,z2,col,op=0.7){
+  const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,y1,z1),new THREE.Vector3(x2,y2,z2)]);
+  scene.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op})));
+}
+const W=ROOM.w,H=ROOM.h,D=ROOM.d;
+// Floor edges
+neonLine(-W,-H,-D, W,-H,-D,0xff00ff); neonLine(-W,-H, D, W,-H, D,0xff00ff);
+neonLine(-W,-H,-D,-W,-H, D,0xff00ff); neonLine( W,-H,-D, W,-H, D,0xff00ff);
+// Ceiling edges
+neonLine(-W, H,-D, W, H,-D,0x00ffff); neonLine(-W, H, D, W, H, D,0x00ffff);
+neonLine(-W, H,-D,-W, H, D,0x00ffff); neonLine( W, H,-D, W, H, D,0x00ffff);
+// Pillars
+[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sz])=>neonLine(sx*W,-H,sz*D,sx*W,H,sz*D,0xff6600));
+
+// ── TOAST FACTORY ─────────────────────────────────────
+function hexToColor(hex){ return new THREE.Color(parseInt(hex.replace("#",""),16)); }
+
+function makeToast(colorHex) {
+  const group = new THREE.Group();
+  const col   = hexToColor(colorHex);
+
+  const bodyMat = new THREE.MeshPhongMaterial({
+    color: col.clone().multiplyScalar(0.12),
+    emissive: col.clone().multiplyScalar(0.05),
+    specular: col.clone().multiplyScalar(1.5),
+    shininess: 180,
+  });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.09), bodyMat);
+  body.castShadow = true; body.receiveShadow = true;
+  group.add(body);
+
+  const screenMat = new THREE.MeshPhongMaterial({
+    color: col.clone().multiplyScalar(0.1),
+    emissive: col.clone().multiplyScalar(0.3),
+    specular: new THREE.Color(1,1,1), shininess:300,
+  });
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.18, 0.002), screenMat);
+  screen.position.z = 0.047;
+  group.add(screen);
+  group._screen = screen; group._screenMat = screenMat; group._hasCam = false;
+
+  // Neon border
+  const edgeMat = new THREE.LineBasicMaterial({ color:col, transparent:true, opacity:.9 });
+  const hw=0.33,hh=0.685,hz=0.048;
+  group.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-hw,-hh,hz),new THREE.Vector3(hw,-hh,hz),
+      new THREE.Vector3(hw,hh,hz),new THREE.Vector3(-hw,hh,hz),new THREE.Vector3(-hw,-hh,hz)
+    ]), edgeMat
+  ));
+  group._edgeMat = edgeMat;
+
+  // Corner dots
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sy])=>{
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.028,6,6), new THREE.MeshBasicMaterial({color:col}));
+    dot.position.set(sx*0.31,sy*0.65,0.049);
+    group.add(dot);
+  });
+
+  // Shadow blob
+  const blob = new THREE.Mesh(
+    new THREE.CircleGeometry(0.5, 24),
+    new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.4 })
+  );
+  blob.rotation.x = -Math.PI/2;
+  group._blob = blob;
+  scene.add(blob);
+
+  return group;
+}
+
+// ═══════════════════════════════════════════════════════
+// RIGID BODY PHYSICS (per phone)
+// ═══════════════════════════════════════════════════════
+// We simulate a rigid body with:
+//   pos, vel           — linear
+//   quat, angVel       — angular (world-space angular velocity)
+//   orientation matrix derived from quat
+//
+// Gyro input defines a TARGET orientation. We compute torque
+// to drive the body toward that target, plus gravity and bouncing.
+
+const GRAVITY_STRENGTH = 9.0;
+const BOUNCE_RESTITUTION = 0.45;
+const LINEAR_DAMPING     = 0.96;
+const ANGULAR_DAMPING    = 0.88;
+const TORQUE_STRENGTH    = 28.0;
+const TORQUE_DAMPING     = 6.0;
+const HALF_EXTENTS = { x:ROOM.w-0.45, y:ROOM.h-0.8, z:ROOM.d-0.45 };
+
+const phoneObjects = new Map();
+
+function spawnPhone(id, color, name) {
+  if (phoneObjects.has(id)) return;
+  const mesh = makeToast(color);
+  scene.add(mesh);
+  mesh.position.set(0, 0, 0); // spawn centre
+
+  const camTex = new THREE.Texture(); camTex.flipY=true;
+
+  // Initial quaternion — upright
+  const quat = new THREE.Quaternion();
+  quat.setFromEuler(new THREE.Euler(-Math.PI/2, 0, 0));
+
+  phoneObjects.set(id, {
+    mesh, color, name, camTex,
+    pos:    new THREE.Vector3(0, 0, 0),
+    vel:    new THREE.Vector3((Math.random()-.5)*2, 1, (Math.random()-.5)*2),
+    quat:   quat.clone(),
+    angVel: new THREE.Vector3(0,0,0),
+    tgtBeta:0, tgtGamma:0,
+    flashT: 0,
+  });
+
+  refreshUI();
+  document.getElementById("waiting").style.opacity="0";
+  setTimeout(()=>document.getElementById("waiting").style.display="none",600);
+}
+
+function removePhone(id) {
+  const p = phoneObjects.get(id); if(!p) return;
+  scene.remove(p.mesh);
+  if (p.mesh._blob) scene.remove(p.mesh._blob);
+  p.mesh.traverse(c=>{
+    if(c.geometry) c.geometry.dispose();
+    if(c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose()); }
+  });
+  phoneObjects.delete(id);
+  refreshUI();
+}
+
+function refreshUI() {
+  const el = document.getElementById("phonelist");
+  el.innerHTML="";
+  for(const [id,p] of phoneObjects){
+    const card=document.createElement("div");
+    card.className="phonecard";
+    card.style.borderLeftColor=p.color;
+    card.style.boxShadow=`0 0 8px ${p.color}44`;
+    card.innerHTML=`<div class="pcname" style="color:${p.color}">${escHtml(p.name)}</div><div class="pcval" id="pc-${id}">—</div>`;
+    el.appendChild(card);
+  }
+  document.getElementById("counter").textContent=phoneObjects.size+(phoneObjects.size===1?" PLAYER":" PLAYERS");
+}
+
+function escHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c));}
+
+// ── WebSocket ─────────────────────────────────────────
+let ws;
+function wsConnect() {
+  ws = new WebSocket("ws://localhost:3000");
+  ws.onopen=()=>{ ws.send(JSON.stringify({type:"register",role:"viewer"})); document.getElementById("dot").className="dot live"; document.getElementById("connTxt").textContent="Connected"; };
+  ws.onmessage=(e)=>{
+    let msg; try{msg=JSON.parse(e.data);}catch{return;}
+    if(msg.type==="phone_list") msg.phones.forEach(p=>spawnPhone(p.id,p.color,p.name));
+    if(msg.type==="phone_join")  spawnPhone(msg.id,msg.color,msg.name);
+    if(msg.type==="phone_leave") removePhone(msg.id);
+    if(msg.type==="gyro"){
+      const p=phoneObjects.get(msg.id); if(!p) return;
+      p.tgtBeta  = Math.max(-89,Math.min(89,msg.beta ??0));
+      p.tgtGamma = Math.max(-89,Math.min(89,msg.gamma??0));
+      const el=document.getElementById("pc-"+msg.id);
+      if(el) el.textContent=`β${p.tgtBeta.toFixed(0)}° γ${p.tgtGamma.toFixed(0)}°`;
+    }
+    if(msg.type==="frame"){
+      const p=phoneObjects.get(msg.id); if(!p) return;
+      const img=new Image();
+      img.onload=()=>{
+        if(!p.camTex.image){
+          // First frame — build material and assign
+          p.camTex.image=img;
+          p.camTex.needsUpdate=true;
+          const camMat=new THREE.MeshBasicMaterial({map:p.camTex,side:THREE.FrontSide});
+          p.mesh._screen.material=camMat;
+          p.mesh._hasCam=true;
+          console.log("Camera feed live for phone",msg.id);
+        } else {
+          // Subsequent frames — just swap image and flag update
+          p.camTex.image=img;
+          p.camTex.needsUpdate=true;
+        }
+      };
+      img.onerror=(e)=>console.warn("Frame decode failed",e);
+      img.src=msg.data;
+    }
+  };
+  ws.onclose=()=>{ document.getElementById("dot").className="dot err"; document.getElementById("connTxt").textContent="Reconnecting..."; setTimeout(wsConnect,2000); };
+  ws.onerror=()=>{};
+}
+
+// ═══════════════════════════════════════════════════════
+// PHYSICS STEP
+// ═══════════════════════════════════════════════════════
+const _tmpQ  = new THREE.Quaternion();
+const _tmpV  = new THREE.Vector3();
+const _tmpV2 = new THREE.Vector3();
+const DEG    = Math.PI/180;
+
+function physicsStep(dt) {
+  const ids = [...phoneObjects.keys()];
+
+  for (let i=0; i<ids.length; i++) {
+    const p = phoneObjects.get(ids[i]);
+    if (!p) continue;
+
+    // ── Target orientation from gyro ─────────────────
+    // Phone lying on back (face up) = beta≈0, gamma≈0
+    // We rotate it: X = beta, Z = -gamma
+    const tgtEuler = new THREE.Euler(
+      p.tgtBeta  * DEG,
+      0,
+      -p.tgtGamma * DEG,
+      "XYZ"
+    );
+    const tgtQuat = new THREE.Quaternion().setFromEuler(tgtEuler);
+
+    // Compute angular error (shortest arc)
+    const quatError = tgtQuat.clone().multiply(p.quat.clone().conjugate());
+    // Extract axis-angle from error quaternion
+    quatError.normalize();
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(quatError.w)));
+    const sinHalf = Math.sqrt(1 - quatError.w*quatError.w);
+    let torque = new THREE.Vector3(0,0,0);
+    if (sinHalf > 0.001) {
+      const axis = new THREE.Vector3(quatError.x, quatError.y, quatError.z).divideScalar(sinHalf);
+      if (quatError.w < 0) axis.negate();
+      torque = axis.multiplyScalar(angle * TORQUE_STRENGTH);
+    }
+    // Damping torque opposes angular velocity
+    torque.addScaledVector(p.angVel, -TORQUE_DAMPING);
+
+    // ── Gravity ───────────────────────────────────────
+    // Gravity direction is always world -Y
+    p.vel.y -= GRAVITY_STRENGTH * dt;
+
+    // Tilt also nudges linear velocity (feel of physics)
+    p.vel.x += Math.sin(-p.tgtGamma * DEG) * 5.0 * dt;
+    p.vel.z += Math.sin( p.tgtBeta  * DEG) * 5.0 * dt;
+
+    // ── Integrate linear ──────────────────────────────
+    p.vel.multiplyScalar(Math.pow(LINEAR_DAMPING, dt*60));
+    p.pos.addScaledVector(p.vel, dt);
+
+    // ── Integrate angular ─────────────────────────────
+    p.angVel.addScaledVector(torque, dt);
+    p.angVel.multiplyScalar(Math.pow(ANGULAR_DAMPING, dt*60));
+
+    // Apply angular velocity to quaternion
+    // dq/dt = 0.5 * omega_quat * q
+    const omegaMag = p.angVel.length();
+    if (omegaMag > 0.0001) {
+      const axis = p.angVel.clone().normalize();
+      const dq = new THREE.Quaternion().setFromAxisAngle(axis, omegaMag * dt);
+      p.quat.premultiply(dq).normalize();
+    }
+
+    // ── Wall collisions ───────────────────────────────
+    let bounced = false;
+    const he = HALF_EXTENTS;
+    if(p.pos.x > he.x){p.pos.x= he.x; if(p.vel.x>0){p.vel.x*=-BOUNCE_RESTITUTION; p.angVel.z+=p.vel.x*.3;} bounced=true;}
+    if(p.pos.x <-he.x){p.pos.x=-he.x; if(p.vel.x<0){p.vel.x*=-BOUNCE_RESTITUTION; p.angVel.z-=p.vel.x*.3;} bounced=true;}
+    if(p.pos.y > he.y){p.pos.y= he.y; if(p.vel.y>0){p.vel.y*=-BOUNCE_RESTITUTION; p.angVel.x+=p.vel.y*.2;} bounced=true;}
+    if(p.pos.y <-he.y){p.pos.y=-he.y; if(p.vel.y<0){p.vel.y*=-BOUNCE_RESTITUTION; p.angVel.x-=p.vel.y*.2;} bounced=true;}
+    if(p.pos.z > he.z){p.pos.z= he.z; if(p.vel.z>0){p.vel.z*=-BOUNCE_RESTITUTION; p.angVel.x+=p.vel.z*.3;} bounced=true;}
+    if(p.pos.z <-he.z){p.pos.z=-he.z; if(p.vel.z<0){p.vel.z*=-BOUNCE_RESTITUTION; p.angVel.x-=p.vel.z*.3;} bounced=true;}
+    if (bounced) { p.flashT=0.2; p.angVel.addScaledVector(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5), 1.5); }
+
+    // ── Phone-phone collision ─────────────────────────
+    for (let j=i+1; j<ids.length; j++) {
+      const p2 = phoneObjects.get(ids[j]); if(!p2) continue;
+      const diff = p.pos.clone().sub(p2.pos);
+      const dist = diff.length();
+      if (dist < 1.15 && dist > 0.001) {
+        const norm   = diff.divideScalar(dist);
+        const relVel = p.vel.clone().sub(p2.vel).dot(norm);
+        if (relVel < 0) {
+          const imp = norm.clone().multiplyScalar(-relVel * 0.8);
+          p.vel.add(imp); p2.vel.sub(imp);
+          // Transfer some angular impulse on collision
+          p.angVel.addScaledVector(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5), 2);
+          p2.angVel.addScaledVector(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5), 2);
+          p.flashT=0.18; p2.flashT=0.18;
+        }
+        const sep = (1.15-dist)*0.5;
+        p.pos.addScaledVector(norm, sep);
+        p2.pos.subScaledVector(norm, sep);
+      }
+    }
+
+    // ── Apply to mesh ─────────────────────────────────
+    p.mesh.position.copy(p.pos);
+    p.mesh.quaternion.copy(p.quat);
+
+    // Shadow blob on floor
+    if (p.mesh._blob) {
+      const floorY = -he.y + 0.01;
+      p.mesh._blob.position.set(p.pos.x, floorY, p.pos.z);
+      const heightAbove = (p.pos.y - (-he.y)) / (he.y*2);
+      const sc = 0.5 + heightAbove * 0.8;
+      p.mesh._blob.scale.setScalar(sc);
+      p.mesh._blob.material.opacity = 0.4 - heightAbove * 0.3;
+    }
+
+    // Flash & glow
+    p.flashT = Math.max(0, p.flashT - dt);
+    const flash = p.flashT > 0 ? p.flashT/0.2 : 0;
+    const idle  = 0.55 + Math.sin(Date.now()*.0015 + i*1.4)*0.15;
+    p.mesh._edgeMat.opacity = idle + flash*0.45;
+    if (!p.mesh._hasCam) {
+      const speed = p.angVel.length() + p.vel.length()*0.1;
+      const col   = hexToColor(p.color);
+      p.mesh._screenMat.emissive = col.clone().multiplyScalar(0.12 + Math.min(speed/15,1)*0.45 + flash*0.3);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER LOOP
+// ═══════════════════════════════════════════════════════
+let lastT=performance.now(), fFrames=0, fTimer=0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now=performance.now();
+  const dt=Math.min((now-lastT)/1000, 0.05);
+  lastT=now;
+  fFrames++; fTimer+=dt;
+  if(fTimer>.7){document.getElementById("fps").textContent=Math.round(fFrames/fTimer)+" fps";fFrames=0;fTimer=0;}
+
+  // Animate neon lights
+  neonLights.forEach((l,i)=>{
+    const a=(now*.00035)+(i/neonLights.length)*Math.PI*2;
+    l.position.set(Math.cos(a)*8, 2+Math.sin(now*.0009)*1.5, Math.sin(a)*8);
+    l.intensity=1.4+Math.sin(now*.0025+i)*.5;
+  });
+
+  physicsStep(dt);
+  renderer.render(scene, cam3d);
+}
+
+wsConnect();
+animate();
+</script>
+</body>
+</html>
