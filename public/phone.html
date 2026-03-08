@@ -6,182 +6,214 @@
   <title>Gyro Phone</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{background:#0a0a0f;color:#e0e0ff;font-family:'Courier New',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:14px}
-    h1{font-size:1.2rem;letter-spacing:.15em;text-transform:uppercase;color:#a78bfa}
-    #colorBadge{width:40px;height:40px;border-radius:50%;background:#333;border:2px solid #222;transition:background .4s;box-shadow:0 0 16px #0000}
-    .status-row{display:flex;align-items:center;gap:8px;font-size:.75rem;color:#8888aa}
-    #dot{width:9px;height:9px;border-radius:50%;background:#333;transition:background .3s}
+    body{background:#0a0a0f;color:#e0e0ff;font-family:'Courier New',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px}
+    h1{font-size:1.2rem;letter-spacing:.15em;text-transform:uppercase}
+    #colorBadge{width:38px;height:38px;border-radius:50%;background:#333;border:2px solid #222;transition:background .4s}
+    .srow{display:flex;align-items:center;gap:8px;font-size:.75rem;color:#8888aa}
+    #dot{width:9px;height:9px;border-radius:50%;background:#333}
     #dot.ok{background:#22c55e;box-shadow:0 0 6px #22c55e}
-    #dot.err{background:#ef4444;box-shadow:0 0 6px #ef4444}
-    .namerow{display:flex;gap:8px;width:100%;max-width:300px}
-    input{flex:1;background:#12121f;border:1px solid #2a2a44;border-radius:8px;padding:10px 12px;color:#c4b5fd;font-family:inherit;font-size:.8rem;outline:none}
+    #dot.err{background:#ef4444}
+    input{width:100%;max-width:300px;background:#12121f;border:1px solid #2a2a44;border-radius:8px;padding:10px 12px;color:#c4b5fd;font-family:inherit;font-size:.8rem;outline:none}
     input:focus{border-color:#7c3aed}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:300px}
-    .cell{background:#12121f;border:1px solid #2a2a44;border-radius:10px;padding:12px 8px;text-align:center}
-    .cell .lbl{font-size:.55rem;letter-spacing:.2em;color:#443366;margin-bottom:4px;text-transform:uppercase}
-    .cell .val{font-size:.95rem;font-weight:bold;color:#c4b5fd}
-    .btns{display:flex;gap:10px;width:100%;max-width:300px}
-    button{flex:1;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:12px;font-size:.78rem;font-family:inherit;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .2s,opacity .2s}
+    .tilt-viz{width:72px;height:72px;border-radius:50%;background:#12121f;border:1px solid #2a2a44;position:relative}
+    .tilt-dot{width:12px;height:12px;border-radius:50%;background:#7c3aed;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px #7c3aed;transition:transform .05s}
+    .cam-row{display:flex;gap:8px;width:100%;max-width:300px}
+    .cambox{flex:1;aspect-ratio:9/16;border-radius:8px;overflow:hidden;border:1px solid #2a2a44;background:#0d0d1a;position:relative;display:none}
+    .cambox video{width:100%;height:100%;object-fit:cover}
+    .camtag{position:absolute;top:4px;left:6px;font-size:.5rem;letter-spacing:.1em;color:#a78bfa;text-transform:uppercase;background:#0a0a0faa;padding:1px 5px;border-radius:3px;pointer-events:none}
+    canvas{display:none}
+    .btns{display:flex;gap:8px;width:100%;max-width:300px;flex-wrap:wrap}
+    button{flex:1;min-width:80px;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:11px 6px;font-size:.72rem;font-family:inherit;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background .2s,opacity .2s}
     button:active{background:#6d28d9}
     button:disabled{opacity:.35;cursor:default}
     button.sec{background:#1e1e3a}
-    #msg{font-size:.62rem;color:#443366;text-align:center;min-height:1.2em}
-    .tilt-viz{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#a78bfa33,#7c3aed11);border:1px solid #2a2a44;position:relative;overflow:hidden}
-    .tilt-dot{width:14px;height:14px;border-radius:50%;background:#7c3aed;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);transition:transform .1s ease-out;box-shadow:0 0 8px #7c3aed}
+    #msg{font-size:.6rem;color:#443366;text-align:center;min-height:1.4em;padding:0 10px}
   </style>
 </head>
 <body>
   <div id="colorBadge"></div>
-  <h1 id="phoneTitle">Gyro Phone</h1>
-
-  <div class="status-row">
-    <div id="dot"></div>
-    <span id="connTxt">Connecting...</span>
-  </div>
-
-  <div class="namerow">
-    <input id="nameInput" placeholder="Your name (optional)" maxlength="20"/>
-  </div>
-
+  <h1 id="phoneTitle" style="color:#a78bfa">Gyro Phone</h1>
+  <div class="srow"><div id="dot"></div><span id="connTxt">Connecting...</span></div>
+  <input id="nameInput" placeholder="Your name (optional)" maxlength="20"/>
   <div class="tilt-viz"><div class="tilt-dot" id="tiltDot"></div></div>
-
-  <div class="grid">
-    <div class="cell"><div class="lbl">Beta β</div><div class="val" id="vBeta">—</div></div>
-    <div class="cell"><div class="lbl">Gamma γ</div><div class="val" id="vGamma">—</div></div>
+  <div class="cam-row">
+    <div class="cambox" id="backBox"><video id="backVid" autoplay playsinline muted></video><div class="camtag">BACK</div></div>
+    <div class="cambox" id="frontBox"><video id="frontVid" autoplay playsinline muted></video><div class="camtag">FRONT</div></div>
   </div>
-
   <p id="msg">Enter your name and tap Start</p>
-
   <div class="btns">
-    <button id="btnStart" onclick="startAll()" disabled>Start</button>
-    <button id="btnCam" class="sec" onclick="toggleCamera()" disabled>📷 Cam</button>
+    <button id="btnStart"  onclick="startAll()"        disabled>Start</button>
+    <button id="btnBack"   onclick="toggleCam('back')" disabled class="sec">Back cam</button>
+    <button id="btnFront"  onclick="toggleCam('front')"disabled class="sec">Front cam</button>
   </div>
-
-  <canvas id="offscreen" style="display:none"></canvas>
-  <video id="video" autoplay playsinline muted style="display:none"></video>
+  <canvas id="offscreen"></canvas>
+  <video id="backVid"  autoplay playsinline muted style="display:none"></video>
+  <video id="frontVid" autoplay playsinline muted style="display:none"></video>
 
 <script>
-  const WS_URL = location.protocol === 'https:'
-    ? `wss://${location.host}` : `ws://${location.host}`;
+  'use strict';
 
-  let ws, wsReady=false, myColor="#7c3aed", myId=null;
-  let gyroActive=false, gpsWatchId=null, cameraOn=false, camInterval=null;
+  const WS_URL = location.protocol === 'https:' ? `wss://${location.host}` : `ws://${location.host}`;
 
-  const video     = document.getElementById("video");
-  const offscreen = document.getElementById("offscreen");
-  offscreen.width=180; offscreen.height=320;
-  const ctx = offscreen.getContext("2d");
+  // Canvas for frame capture
+  const offscreen = document.getElementById('offscreen');
+  offscreen.width = 180; offscreen.height = 320;
+  const ctx = offscreen.getContext('2d');
 
-  function setDot(cls,txt){ document.getElementById("dot").className=cls; document.getElementById("connTxt").textContent=txt; }
-  function msg(t){ document.getElementById("msg").textContent=t; }
+  // State
+  let ws, wsReady = false, myColor = '#7c3aed';
+  let gyroActive = false;
 
-  function wsSend(obj){
-    if(ws && ws.readyState===WebSocket.OPEN){ try{ ws.send(JSON.stringify(obj)); }catch{} }
-  }
+  const cams = {
+    back:  { on:false, stream:null, interval:null, vid:document.getElementById('backVid'),  box:document.getElementById('backBox'),  btn:document.getElementById('btnBack') },
+    front: { on:false, stream:null, interval:null, vid:document.getElementById('frontVid'), box:document.getElementById('frontBox'), btn:document.getElementById('btnFront') },
+  };
 
-  function wsConnect(){
+  // ── Helpers ───────────────────────────────────────────
+  const setDot = (cls, t) => { document.getElementById('dot').className = cls; document.getElementById('connTxt').textContent = t; };
+  const setMsg = t => document.getElementById('msg').textContent = t;
+  const wsSend = o => { if (ws && ws.readyState === WebSocket.OPEN) try { ws.send(JSON.stringify(o)); } catch {} };
+
+  // ── WebSocket ─────────────────────────────────────────
+  function wsConnect() {
     ws = new WebSocket(WS_URL);
     ws.onopen = () => {
-      const name = document.getElementById("nameInput").value.trim() || undefined;
-      ws.send(JSON.stringify({ type:"register", role:"phone", name }));
-      wsReady=true;
-      setDot("ok","Connected");
-      document.getElementById("btnStart").disabled = false;
-      document.getElementById("btnCam").disabled = false;
+      const name = document.getElementById('nameInput').value.trim() || undefined;
+      ws.send(JSON.stringify({type:'register', role:'phone', name}));
+      wsReady = true;
+      setDot('ok', 'Connected');
+      document.getElementById('btnStart').disabled = false;
+      document.getElementById('btnBack').disabled  = false;
+      document.getElementById('btnFront').disabled = false;
     };
-    ws.onmessage = (e) => {
-      let m; try{ m=JSON.parse(e.data); }catch{ return; }
-      if(m.type==="assigned"){
-        myId    = m.id;
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'assigned') {
         myColor = m.color;
-        document.getElementById("colorBadge").style.background = m.color;
-        document.getElementById("colorBadge").style.boxShadow  = `0 0 20px ${m.color}88`;
-        document.getElementById("phoneTitle").textContent = m.name;
-        document.getElementById("phoneTitle").style.color = m.color;
-        document.querySelector(".tilt-dot").style.background   = m.color;
-        document.querySelector(".tilt-dot").style.boxShadow    = `0 0 8px ${m.color}`;
-        msg("You are " + m.name + ". Tap Start!");
+        document.getElementById('colorBadge').style.cssText = `background:${m.color};box-shadow:0 0 18px ${m.color}88;width:38px;height:38px;border-radius:50%;border:2px solid #222`;
+        document.getElementById('phoneTitle').style.color   = m.color;
+        document.getElementById('phoneTitle').textContent   = m.name;
+        document.getElementById('tiltDot').style.background = m.color;
+        document.getElementById('tiltDot').style.boxShadow  = `0 0 8px ${m.color}`;
+        setMsg('You are ' + m.name + '. Tap Start!');
       }
     };
-    ws.onclose = () => { wsReady=false; setDot("err","Disconnected — retrying..."); setTimeout(wsConnect,2000); };
-    ws.onerror = () => { wsReady=false; setDot("err","Error"); };
+    ws.onclose = () => { wsReady = false; setDot('err', 'Disconnected — retrying...'); setTimeout(wsConnect, 2000); };
+    ws.onerror = () => { wsReady = false; };
   }
 
-  // Gyro
-  function onOrientation(e){
-    const beta  = e.beta  ?? 0;
-    const gamma = e.gamma ?? 0;
-    document.getElementById("vBeta").textContent  = beta.toFixed(1)+"°";
-    document.getElementById("vGamma").textContent = gamma.toFixed(1)+"°";
-    // Visual tilt dot
-    const dx = (gamma/90)*28, dy = (beta/90)*28;
-    document.getElementById("tiltDot").style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    wsSend({ type:"gyro", beta, gamma, ts:Date.now() });
+  // ── Gyro ──────────────────────────────────────────────
+  function onOrientation(e) {
+    const beta = e.beta ?? 0, gamma = e.gamma ?? 0;
+    const dx = (gamma/90)*26, dy = (beta/90)*26;
+    document.getElementById('tiltDot').style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    wsSend({type:'gyro', beta, gamma, ts:Date.now()});
   }
 
-  async function startGyro(){
-    if(typeof DeviceOrientationEvent?.requestPermission==="function"){
-      const p = await DeviceOrientationEvent.requestPermission().catch(()=>"denied");
-      if(p!=="granted"){ msg("Gyro permission denied"); return false; }
+  async function startGyro() {
+    if (typeof DeviceOrientationEvent?.requestPermission === 'function') {
+      const perm = await DeviceOrientationEvent.requestPermission().catch(() => 'denied');
+      if (perm !== 'granted') { setMsg('Gyro permission denied'); return false; }
     }
-    window.addEventListener("deviceorientation", onOrientation, true);
-    gyroActive=true; return true;
+    window.addEventListener('deviceorientation', onOrientation, true);
+    gyroActive = true;
+    return true;
   }
 
-  // GPS
-  function startGPS(){
-    if(!navigator.geolocation){ return; }
-    gpsWatchId = navigator.geolocation.watchPosition(
-      (pos)=>{
-        const {latitude:lat,longitude:lon,altitude:alt,accuracy:acc} = pos.coords;
-        document.getElementById("vAcc").textContent = acc.toFixed(0)+"m";
-        document.getElementById("vAlt").textContent = alt!=null?alt.toFixed(1):"n/a";
-        wsSend({ type:"gps", lat, lon, alt, acc, ts:Date.now() });
-      },
-      (err)=>{ console.warn("GPS:",err.message); },
-      { enableHighAccuracy:true, maximumAge:1000 }
-    );
+  // ── Camera ────────────────────────────────────────────
+  // Try constraints in order, most specific first, fall back if denied
+  async function getCameraStream(which) {
+    const tries = which === 'back'
+      ? [
+          {video:{facingMode:{exact:'environment'}}, audio:false},
+          {video:{facingMode:'environment'},          audio:false},
+          {video:true,                                audio:false},
+        ]
+      : [
+          {video:{facingMode:{exact:'user'}}, audio:false},
+          {video:{facingMode:'user'},          audio:false},
+          {video:true,                         audio:false},
+        ];
+
+    for (const constraints of tries) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        console.log('Got ' + which + ' cam with constraints:', JSON.stringify(constraints));
+        return stream;
+      } catch (err) {
+        console.warn('Constraint failed:', JSON.stringify(constraints), err.name);
+      }
+    }
+    throw new Error('All camera constraints failed for ' + which);
   }
 
-  function stopGPS(){ if(gpsWatchId!=null){ navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId=null; } }
+  async function toggleCam(which) {
+    const c = cams[which];
+    if (c.on) { stopCam(which); return; }
 
-  // Camera
-  async function toggleCamera(){
-    if(cameraOn){ stopCamera(); return; }
-    msg("Requesting camera...");
-    try{
-      const stream = await navigator.mediaDevices.getUserMedia({ video:{facingMode:"environment"}, audio:false });
-      video.srcObject=stream;
-      document.getElementById("btnCam").textContent="📷 Stop";
-      cameraOn=true; msg("Camera live");
-      camInterval = setInterval(()=>{
-        if(!wsReady||video.readyState<2||video.videoWidth===0) return;
-        ctx.drawImage(video,0,0,180,320);
-        wsSend({ type:"frame", data:offscreen.toDataURL("image/jpeg",0.4) });
-      },150);
-    }catch(err){ msg("Camera: "+err.name); console.error(err); }
+    setMsg('Opening ' + which + ' camera...');
+    try {
+      c.stream = await getCameraStream(which);
+      c.vid.srcObject = c.stream;
+      // Wait for video to be ready
+      await new Promise((res, rej) => {
+        c.vid.onloadedmetadata = res;
+        setTimeout(rej, 5000); // 5s timeout
+      });
+      await c.vid.play().catch(() => {}); // autoplay might not need this but doesn't hurt
+
+      c.box.style.display = 'block';
+      c.btn.textContent   = which === 'back' ? 'Stop Back' : 'Stop Front';
+      c.on = true;
+      setMsg(which + ' camera live');
+
+      // ── Capture loop ──────────────────────────────────
+      // Flip front cam horizontally before sending (mirrors selfie)
+      c.interval = setInterval(() => {
+        if (!wsReady) return;
+        if (c.vid.readyState < 2 || c.vid.videoWidth === 0) return;
+        ctx.save();
+        if (which === 'front') { ctx.translate(180, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(c.vid, 0, 0, 180, 320);
+        ctx.restore();
+        const frame = offscreen.toDataURL('image/jpeg', 0.50);
+        if (frame && frame.startsWith('data:image')) {
+          wsSend({type:'frame', facing:which, data:frame});
+        }
+      }, 160);
+
+    } catch (err) {
+      setMsg('Camera failed: ' + err.message);
+      console.error('Camera error (' + which + '):', err);
+    }
   }
 
-  function stopCamera(){
-    clearInterval(camInterval); camInterval=null;
-    if(video.srcObject){ video.srcObject.getTracks().forEach(t=>t.stop()); video.srcObject=null; }
-    document.getElementById("btnCam").textContent="📷 Cam";
-    cameraOn=false; msg("Camera stopped");
+  function stopCam(which) {
+    const c = cams[which];
+    clearInterval(c.interval); c.interval = null;
+    if (c.stream) { c.stream.getTracks().forEach(t => t.stop()); c.stream = null; }
+    c.vid.srcObject = null;
+    c.box.style.display = 'none';
+    c.btn.textContent   = which === 'back' ? 'Back cam' : 'Front cam';
+    c.on = false;
+    setMsg(which + ' camera stopped');
   }
 
-  // Start all
-  async function startAll(){
-    document.getElementById("btnStart").disabled=true;
-    msg("Starting...");
+  // ── Start gyro ────────────────────────────────────────
+  async function startAll() {
+    document.getElementById('btnStart').disabled = true;
+    setMsg('Requesting gyro...');
     const ok = await startGyro();
-    if(!ok){ document.getElementById("btnStart").disabled=false; return; }
-    document.getElementById("btnStart").textContent="Running ✓";
-    document.getElementById("btnCam").disabled=false;
-    msg("Tilt your phone!");
+    if (!ok) { document.getElementById('btnStart').disabled = false; return; }
+    document.getElementById('btnStart').textContent = 'Running ✓';
+    setMsg('Tilt your phone!');
   }
 
-  // Cleanup
-  window.addEventListener("pagehide",()=>{ stopCamera(); if(ws) ws.close(); });
+  // Cleanup on page unload
+  window.addEventListener('pagehide', () => {
+    stopCam('back'); stopCam('front');
+    if (ws) ws.close();
+  });
 
   wsConnect();
 </script>

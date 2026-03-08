@@ -9,30 +9,29 @@
     canvas{display:block;position:fixed;inset:0}
     #topbar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:linear-gradient(to bottom,#000000dd,transparent);pointer-events:none;z-index:10}
     .logo{font-size:.7rem;letter-spacing:.35em;text-transform:uppercase;color:#ff00ff;text-shadow:0 0 10px #ff00ff}
-    .conn{display:flex;align-items:center;gap:6px;font-size:.6rem;letter-spacing:.1em;color:#444}
-    .dot{width:7px;height:7px;border-radius:50%;background:#333;transition:background .3s}
+    .conn{display:flex;align-items:center;gap:6px;font-size:.6rem;color:#444}
+    .dot{width:7px;height:7px;border-radius:50%;background:#333}
     .dot.live{background:#00ffff;box-shadow:0 0 6px #00ffff;animation:pulse 2s infinite}
     .dot.err{background:#ff0044}
     @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
     #counter{position:fixed;top:40px;right:16px;font-size:.6rem;color:#ff00ff;letter-spacing:.1em;text-shadow:0 0 8px #ff00ff;z-index:10;pointer-events:none}
     #phonelist{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:10;pointer-events:none;max-height:85vh;overflow:hidden}
     .phonecard{background:#000000cc;border-radius:6px;padding:6px 10px;min-width:90px;border-left:2px solid #333}
-    .pcname{font-size:.58rem;font-weight:bold;letter-spacing:.05em;margin-bottom:1px;text-shadow:0 0 6px currentColor}
-    .pcval{font-size:.5rem;color:#333;letter-spacing:.05em}
+    .pcname{font-size:.58rem;font-weight:bold;margin-bottom:1px}
+    .pcval{font-size:.5rem;color:#333}
     #fps{position:fixed;bottom:10px;left:12px;font-size:.52rem;color:#222;pointer-events:none;z-index:10}
     #waiting{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000;transition:opacity .6s;z-index:20}
     #waiting h2{font-size:1rem;letter-spacing:.3em;text-transform:uppercase;color:#ff00ff;margin-bottom:8px;text-shadow:0 0 20px #ff00ff,0 0 40px #ff00ff}
     #waiting p{font-size:.6rem;color:#444;letter-spacing:.15em}
-    #waiting .sub{font-size:.55rem;color:#222;margin-top:6px;letter-spacing:.1em}
-    .spin{width:32px;height:32px;border:2px solid #111;border-top-color:#ff00ff;border-right-color:#00ffff;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px;box-shadow:0 0 12px #ff00ff44}
+    .spin{width:32px;height:32px;border:2px solid #111;border-top-color:#ff00ff;border-right-color:#00ffff;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px}
     @keyframes spin{to{transform:rotate(360deg)}}
   </style>
 </head>
 <body>
-<div id="waiting"><div class="spin"></div><h2>INSERT COIN</h2><p>Open phone.html on any device to join</p><p class="sub">Tilt your phone to move</p></div>
+<div id="waiting"><div class="spin"></div><h2>INSERT COIN</h2><p>Open phone.html on any device to join</p></div>
 <canvas id="c"></canvas>
 <div id="topbar">
-  <div class="logo">▶ GYRO ARCADE</div>
+  <div class="logo">&#9641; GYRO ARCADE</div>
   <div class="conn"><div class="dot" id="dot"></div><span id="connTxt">Connecting...</span></div>
 </div>
 <div id="counter">0 PLAYERS</div>
@@ -41,11 +40,13 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ═══════════════════════════════════════════════════════
+'use strict';
+
+// ════════════════════════════════════════════════════════════════
 // RENDERER
-// ═══════════════════════════════════════════════════════
-const canvas   = document.getElementById("c");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+// ════════════════════════════════════════════════════════════════
+const canvas   = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -53,394 +54,551 @@ renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000005);
-scene.fog = new THREE.FogExp2(0x000005, 0.045);
+scene.fog = new THREE.FogExp2(0x000005, 0.04);
 
-const cam3d = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 120);
-cam3d.position.set(0, 6, 11);
-cam3d.lookAt(0, 0, 0);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 120);
+camera.position.set(0, 7, 13);
+camera.lookAt(0, 0, 0);
 
-window.addEventListener("resize", () => {
-  cam3d.aspect = innerWidth/innerHeight;
-  cam3d.updateProjectionMatrix();
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ── Lights ────────────────────────────────────────────
+// ── Lighting ──────────────────────────────────────────────────
 scene.add(new THREE.AmbientLight(0x050010, 5));
-const sunLight = new THREE.DirectionalLight(0xffffff, 0.6);
-sunLight.position.set(4, 10, 5);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048,2048);
-sunLight.shadow.camera.left=sunLight.shadow.camera.bottom=-12;
-sunLight.shadow.camera.right=sunLight.shadow.camera.top=12;
-scene.add(sunLight);
+const sun = new THREE.DirectionalLight(0xffffff, 0.6);
+sun.position.set(4, 10, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = sun.shadow.camera.bottom = -14;
+sun.shadow.camera.right = sun.shadow.camera.top   =  14;
+scene.add(sun);
 
-const neonColors = [0xff00ff, 0x00ffff, 0xff6600, 0x00ff88];
-const neonLights = neonColors.map((col, i) => {
+const NEON_COLS  = [0xff00ff, 0x00ffff, 0xff6600, 0x00ff88];
+const neonLights = NEON_COLS.map(col => {
   const l = new THREE.PointLight(col, 1.8, 22);
-  const a = (i/neonColors.length)*Math.PI*2;
-  l.position.set(Math.cos(a)*8, 2, Math.sin(a)*8);
-  scene.add(l);
-  return l;
+  scene.add(l); return l;
 });
 
-// ── ROOM ──────────────────────────────────────────────
-const ROOM = { w:9, h:5.5, d:9 };
+// ── Room ──────────────────────────────────────────────────────
+const ROOM      = {w:9, h:5.5, d:9};
+const ROOM_HALF = {x:ROOM.w-0.5, y:ROOM.h-0.8, z:ROOM.d-0.5};
 
-// Walls
-const wallMat = new THREE.MeshPhongMaterial({ color:0x020008, specular:0x220033, shininess:40, side:THREE.BackSide });
-scene.add(new THREE.Mesh(new THREE.BoxGeometry(ROOM.w*2, ROOM.h*2, ROOM.d*2), wallMat));
+scene.add(new THREE.Mesh(
+  new THREE.BoxGeometry(ROOM.w*2, ROOM.h*2, ROOM.d*2),
+  new THREE.MeshPhongMaterial({color:0x020008, specular:0x220033, shininess:40, side:THREE.BackSide})
+));
 
-// Floor & ceiling grids
-function addGrid(y, color, size, divs, opacity) {
-  const g = new THREE.GridHelper(size, divs, color, color);
+function addGrid(y, col, op) {
+  const g = new THREE.GridHelper(ROOM.w*2, 18, col, col);
   g.position.y = y;
-  const mat = Array.isArray(g.material) ? g.material : [g.material];
-  mat.forEach(m=>{ m.transparent=true; m.opacity=opacity; });
+  [].concat(g.material).forEach(m => { m.transparent=true; m.opacity=op; });
   scene.add(g);
 }
-addGrid(-ROOM.h+0.01, 0xff00ff, ROOM.w*2, 18, 0.4);
-addGrid( ROOM.h-0.01, 0x00ffff, ROOM.w*2, 18, 0.25);
+addGrid(-ROOM.h+.01, 0xff00ff, .4);
+addGrid( ROOM.h-.01, 0x00ffff, .25);
 
-// Neon edge strips
-function neonLine(x1,y1,z1,x2,y2,z2,col,op=0.7){
-  const geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,y1,z1),new THREE.Vector3(x2,y2,z2)]);
-  scene.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op})));
+function neonLine(x1,y1,z1, x2,y2,z2, col) {
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,y1,z1), new THREE.Vector3(x2,y2,z2)]),
+    new THREE.LineBasicMaterial({color:col, transparent:true, opacity:.7})
+  ));
 }
-const W=ROOM.w,H=ROOM.h,D=ROOM.d;
-// Floor edges
+const W=ROOM.w, H=ROOM.h, D=ROOM.d;
 neonLine(-W,-H,-D, W,-H,-D,0xff00ff); neonLine(-W,-H, D, W,-H, D,0xff00ff);
 neonLine(-W,-H,-D,-W,-H, D,0xff00ff); neonLine( W,-H,-D, W,-H, D,0xff00ff);
-// Ceiling edges
 neonLine(-W, H,-D, W, H,-D,0x00ffff); neonLine(-W, H, D, W, H, D,0x00ffff);
 neonLine(-W, H,-D,-W, H, D,0x00ffff); neonLine( W, H,-D, W, H, D,0x00ffff);
-// Pillars
-[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sz])=>neonLine(sx*W,-H,sz*D,sx*W,H,sz*D,0xff6600));
+[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sz]) => neonLine(sx*W,-H,sz*D, sx*W,H,sz*D, 0xff6600));
 
-// ── TOAST FACTORY ─────────────────────────────────────
-function hexToColor(hex){ return new THREE.Color(parseInt(hex.replace("#",""),16)); }
+// ════════════════════════════════════════════════════════════════
+// PHONE MODEL
+// Every surface plane is a THREE.PlaneGeometry with explicit naming.
+// Front (z+) and back (z-) are stored on the group for camera swapping.
+// ════════════════════════════════════════════════════════════════
+const PHONE_W=0.65, PHONE_H=1.35, PHONE_D=0.09;
+const HW=PHONE_W/2, HH=PHONE_H/2, HD=PHONE_D/2;
+
+// 8 box corners in body frame — used for collision detection
+const CORNERS_BODY = [];
+for (const sx of [-1,1]) for (const sy of [-1,1]) for (const sz of [-1,1])
+  CORNERS_BODY.push(new THREE.Vector3(sx*HW, sy*HH, sz*HD));
+
+function hexToCol(h) { return new THREE.Color(parseInt(h.replace('#',''), 16)); }
 
 function makeToast(colorHex) {
-  const group = new THREE.Group();
-  const col   = hexToColor(colorHex);
+  const g   = new THREE.Group();
+  const col = hexToCol(colorHex);
 
-  const bodyMat = new THREE.MeshPhongMaterial({
-    color: col.clone().multiplyScalar(0.12),
-    emissive: col.clone().multiplyScalar(0.05),
-    specular: col.clone().multiplyScalar(1.5),
-    shininess: 180,
-  });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.09), bodyMat);
-  body.castShadow = true; body.receiveShadow = true;
-  group.add(body);
+  // Body
+  g.add(Object.assign(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(PHONE_W, PHONE_H, PHONE_D),
+      new THREE.MeshPhongMaterial({
+        color:    col.clone().multiplyScalar(.12),
+        emissive: col.clone().multiplyScalar(.04),
+        specular: col.clone().multiplyScalar(1.5),
+        shininess:180
+      })
+    ), {castShadow:true, receiveShadow:true}
+  ));
 
-  const screenMat = new THREE.MeshPhongMaterial({
-    color: col.clone().multiplyScalar(0.1),
-    emissive: col.clone().multiplyScalar(0.3),
-    specular: new THREE.Color(1,1,1), shininess:300,
+  // ── Front screen (PlaneGeometry facing +Z) ──────────────
+  const frontDefaultMat = new THREE.MeshPhongMaterial({
+    color:    col.clone().multiplyScalar(.1),
+    emissive: col.clone().multiplyScalar(.35),
+    specular: new THREE.Color(1,1,1),
+    shininess:300
   });
-  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.18, 0.002), screenMat);
-  screen.position.z = 0.047;
-  group.add(screen);
-  group._screen = screen; group._screenMat = screenMat; group._hasCam = false;
+  const frontMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(PHONE_W-0.1, PHONE_H-0.17),
+    frontDefaultMat
+  );
+  frontMesh.position.z = HD + 0.002;   // sits flush on front face
+  g.add(frontMesh);
+  g._frontMesh       = frontMesh;
+  g._frontDefaultMat = frontDefaultMat;
+
+  // ── Back face (PlaneGeometry rotated to face -Z) ────────
+  const backDefaultMat = new THREE.MeshPhongMaterial({
+    color:    col.clone().multiplyScalar(.08),
+    emissive: col.clone().multiplyScalar(.02),
+    specular: col.clone().multiplyScalar(.8),
+    shininess:100
+  });
+  const backMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(PHONE_W-0.1, PHONE_H-0.17),
+    backDefaultMat
+  );
+  backMesh.rotation.y = Math.PI;        // flip so normal faces -Z
+  backMesh.position.z = -(HD + 0.002);
+  g.add(backMesh);
+  g._backMesh       = backMesh;
+  g._backDefaultMat = backDefaultMat;
 
   // Neon border
-  const edgeMat = new THREE.LineBasicMaterial({ color:col, transparent:true, opacity:.9 });
-  const hw=0.33,hh=0.685,hz=0.048;
-  group.add(new THREE.Line(
+  const edgeMat = new THREE.LineBasicMaterial({color:col, transparent:true, opacity:.9});
+  const hz = HD+0.003;
+  g.add(new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-hw,-hh,hz),new THREE.Vector3(hw,-hh,hz),
-      new THREE.Vector3(hw,hh,hz),new THREE.Vector3(-hw,hh,hz),new THREE.Vector3(-hw,-hh,hz)
+      new THREE.Vector3(-HW,-HH,hz), new THREE.Vector3( HW,-HH,hz),
+      new THREE.Vector3( HW, HH,hz), new THREE.Vector3(-HW, HH,hz),
+      new THREE.Vector3(-HW,-HH,hz),
     ]), edgeMat
   ));
-  group._edgeMat = edgeMat;
+  g._edgeMat = edgeMat;
 
   // Corner dots
-  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sy])=>{
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.028,6,6), new THREE.MeshBasicMaterial({color:col}));
-    dot.position.set(sx*0.31,sy*0.65,0.049);
-    group.add(dot);
-  });
+  for (const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(.025,6,6),
+      new THREE.MeshBasicMaterial({color:col})
+    );
+    dot.position.set(sx*HW, sy*HH, hz+.002);
+    g.add(dot);
+  }
 
-  // Shadow blob
+  // Camera bump on back
+  const bumpMat = new THREE.MeshPhongMaterial({color:0x111118, shininess:80});
+  const bump = new THREE.Mesh(new THREE.BoxGeometry(.22,.22,.04), bumpMat);
+  bump.position.set(-.12, .45, -(HD+.02));
+  g.add(bump);
+  for (const [ox,oy] of [[-.04,.04],[.05,-.02],[-.04,-.05]]) {
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(.038,.038,.025,16), bumpMat);
+    lens.rotation.x = Math.PI/2;
+    lens.position.set(-.12+ox, .45+oy, -(HD+.044));
+    g.add(lens);
+  }
+
+  // Shadow blob (in scene, not group — stays on floor independently)
   const blob = new THREE.Mesh(
-    new THREE.CircleGeometry(0.5, 24),
-    new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.4 })
+    new THREE.CircleGeometry(.6, 24),
+    new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.4, depthWrite:false})
   );
   blob.rotation.x = -Math.PI/2;
-  group._blob = blob;
   scene.add(blob);
+  g._blob = blob;
 
-  return group;
+  return g;
 }
 
-// ═══════════════════════════════════════════════════════
-// RIGID BODY PHYSICS (per phone)
-// ═══════════════════════════════════════════════════════
-// We simulate a rigid body with:
-//   pos, vel           — linear
-//   quat, angVel       — angular (world-space angular velocity)
-//   orientation matrix derived from quat
-//
-// Gyro input defines a TARGET orientation. We compute torque
-// to drive the body toward that target, plus gravity and bouncing.
+// ════════════════════════════════════════════════════════════════
+// PHYSICS
+// ════════════════════════════════════════════════════════════════
+const DEG          = Math.PI / 180;
+const GRAVITY      = -9.8;
+const RESTITUTION  = 0.50;
+const WALL_FRIC    = 0.28;
+const LIN_DRAG     = 0.991;
+const ANG_DRAG     = 0.978;
 
-const GRAVITY_STRENGTH = 9.0;
-const BOUNCE_RESTITUTION = 0.45;
-const LINEAR_DAMPING     = 0.96;
-const ANGULAR_DAMPING    = 0.88;
-const TORQUE_STRENGTH    = 28.0;
-const TORQUE_DAMPING     = 6.0;
-const HALF_EXTENTS = { x:ROOM.w-0.45, y:ROOM.h-0.8, z:ROOM.d-0.45 };
+// Inertia tensor of uniform rectangular box (body frame, diagonal)
+const MASS   = 1.0;
+const I_body = new THREE.Vector3(
+  MASS/12 * (PHONE_H*PHONE_H + PHONE_D*PHONE_D),
+  MASS/12 * (PHONE_W*PHONE_W + PHONE_D*PHONE_D),
+  MASS/12 * (PHONE_W*PHONE_W + PHONE_H*PHONE_H)
+);
+const I_INV  = new THREE.Vector3(1/I_body.x, 1/I_body.y, 1/I_body.z);
 
+// Wall descriptors
+const WALLS = [
+  {axis:'x', sign: 1, limit: ROOM_HALF.x, normal:new THREE.Vector3(-1, 0, 0)},
+  {axis:'x', sign:-1, limit:-ROOM_HALF.x, normal:new THREE.Vector3( 1, 0, 0)},
+  {axis:'y', sign: 1, limit: ROOM_HALF.y, normal:new THREE.Vector3( 0,-1, 0)},
+  {axis:'y', sign:-1, limit:-ROOM_HALF.y, normal:new THREE.Vector3( 0, 1, 0)},
+  {axis:'z', sign: 1, limit: ROOM_HALF.z, normal:new THREE.Vector3( 0, 0,-1)},
+  {axis:'z', sign:-1, limit:-ROOM_HALF.z, normal:new THREE.Vector3( 0, 0, 1)},
+];
+
+// ── Helpers ───────────────────────────────────────────────────
+function bToW(v, q) { return v.clone().applyQuaternion(q); }
+function wToB(v, q) { return v.clone().applyQuaternion(q.clone().conjugate()); }
+
+// Apply angular impulse (world frame) respecting body-frame inertia tensor
+function applyAngImpulse(rb, jWorld) {
+  rb.angVel.add(bToW(wToB(jWorld, rb.quat).multiply(I_INV), rb.quat));
+}
+
+// Velocity of point r (relative to CM, world frame) on body
+function ptVel(rb, r) {
+  return rb.vel.clone().add(rb.angVel.clone().cross(r));
+}
+
+// Resolve deepest corner vs wall with full rigid-body impulse response
+// Returns true if collision occurred
+function resolveCornerWall(rb, cornerBody, wall) {
+  const r    = bToW(cornerBody, rb.quat);        // relative to CM, world frame
+  const wpos = r.clone().add(rb.pos);             // world position of corner
+
+  const pen = wall.sign > 0
+    ? wpos[wall.axis] - wall.limit
+    : wall.limit - wpos[wall.axis];
+  if (pen <= 0) return false;
+
+  const n = wall.normal;
+  const vC = ptVel(rb, r);                        // contact point velocity
+  const vn  = vC.dot(n);                          // normal component
+
+  // Positional correction always (push out of wall)
+  rb.pos[wall.axis] -= wall.sign * pen * 0.85;
+
+  if (vn >= 0) return true;                       // separating, no impulse needed
+
+  // ── Effective mass at contact ──────────────────────────
+  // 1/mEff = 1/m + (r×n)·(I_inv·(r×n))  [all in world frame via body transform]
+  const rCrossN    = r.clone().cross(n);
+  const rCrossNinI = bToW(wToB(rCrossN, rb.quat).multiply(I_INV), rb.quat);
+  const mEff       = 1 / (1/MASS + rCrossN.dot(rCrossNinI));
+
+  // ── Normal impulse (bounce) ────────────────────────────
+  const jn = -mEff * (1 + RESTITUTION) * vn;
+
+  // ── Tangential impulse (friction, causes spin) ─────────
+  const vt   = vC.clone().sub(n.clone().multiplyScalar(vn));
+  const vtLen = vt.length();
+  const jt   = vtLen > 1e-4 ? Math.min(WALL_FRIC * Math.abs(jn), mEff * vtLen) : 0;
+
+  // Combined impulse vector
+  const imp = n.clone().multiplyScalar(jn);
+  if (jt > 0) imp.addScaledVector(vt.normalize(), -jt);
+
+  // Apply
+  rb.vel.addScaledVector(imp, 1/MASS);
+  applyAngImpulse(rb, r.clone().cross(imp));
+
+  return true;
+}
+
+// ════════════════════════════════════════════════════════════════
+// PHONE OBJECTS
+// ════════════════════════════════════════════════════════════════
 const phoneObjects = new Map();
 
 function spawnPhone(id, color, name) {
   if (phoneObjects.has(id)) return;
   const mesh = makeToast(color);
   scene.add(mesh);
-  mesh.position.set(0, 0, 0); // spawn centre
 
-  const camTex = new THREE.Texture(); camTex.flipY=true;
-
-  // Initial quaternion — upright
-  const quat = new THREE.Quaternion();
-  quat.setFromEuler(new THREE.Euler(-Math.PI/2, 0, 0));
+  // Each camera face gets its own texture
+  const frontTex = new THREE.Texture(); frontTex.flipY = true;
+  const backTex  = new THREE.Texture(); backTex.flipY  = true;
 
   phoneObjects.set(id, {
-    mesh, color, name, camTex,
+    mesh, color, name,
+    frontTex, backTex,
+    hasFrontCam: false,
+    hasBackCam:  false,
+    // Rigid body state
     pos:    new THREE.Vector3(0, 0, 0),
-    vel:    new THREE.Vector3((Math.random()-.5)*2, 1, (Math.random()-.5)*2),
-    quat:   quat.clone(),
-    angVel: new THREE.Vector3(0,0,0),
-    tgtBeta:0, tgtGamma:0,
+    vel:    new THREE.Vector3((Math.random()-.5)*1.5, .5, (Math.random()-.5)*1.5),
+    quat:   new THREE.Quaternion(),        // identity = screen facing +Z, top facing +Y
+    angVel: new THREE.Vector3(0, 0, 0),
+    // Gyro target (degrees)
+    tgtBeta:  0,
+    tgtGamma: 0,
+    // Visual flash on hit
     flashT: 0,
   });
 
   refreshUI();
-  document.getElementById("waiting").style.opacity="0";
-  setTimeout(()=>document.getElementById("waiting").style.display="none",600);
+  document.getElementById('waiting').style.opacity = '0';
+  setTimeout(() => document.getElementById('waiting').style.display = 'none', 600);
 }
 
 function removePhone(id) {
-  const p = phoneObjects.get(id); if(!p) return;
+  const p = phoneObjects.get(id);
+  if (!p) return;
   scene.remove(p.mesh);
   if (p.mesh._blob) scene.remove(p.mesh._blob);
-  p.mesh.traverse(c=>{
-    if(c.geometry) c.geometry.dispose();
-    if(c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose()); }
+  p.mesh.traverse(c => {
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) [].concat(c.material).forEach(m => m.dispose());
   });
+  p.frontTex.dispose();
+  p.backTex.dispose();
   phoneObjects.delete(id);
   refreshUI();
 }
 
+function escHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c));
+}
+
 function refreshUI() {
-  const el = document.getElementById("phonelist");
-  el.innerHTML="";
-  for(const [id,p] of phoneObjects){
-    const card=document.createElement("div");
-    card.className="phonecard";
-    card.style.borderLeftColor=p.color;
-    card.style.boxShadow=`0 0 8px ${p.color}44`;
-    card.innerHTML=`<div class="pcname" style="color:${p.color}">${escHtml(p.name)}</div><div class="pcval" id="pc-${id}">—</div>`;
+  const el = document.getElementById('phonelist');
+  el.innerHTML = '';
+  for (const [id, p] of phoneObjects) {
+    const card = document.createElement('div');
+    card.className = 'phonecard';
+    card.style.cssText = `border-left-color:${p.color};box-shadow:0 0 8px ${p.color}33`;
+    card.innerHTML = `<div class="pcname" style="color:${p.color};text-shadow:0 0 6px ${p.color}">${escHtml(p.name)}</div><div class="pcval" id="pc-${id}">—</div>`;
     el.appendChild(card);
   }
-  document.getElementById("counter").textContent=phoneObjects.size+(phoneObjects.size===1?" PLAYER":" PLAYERS");
+  const n = phoneObjects.size;
+  document.getElementById('counter').textContent = n + (n===1?' PLAYER':' PLAYERS');
 }
 
-function escHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c));}
-
-// ── WebSocket ─────────────────────────────────────────
+// ════════════════════════════════════════════════════════════════
+// WEBSOCKET
+// ════════════════════════════════════════════════════════════════
 let ws;
 function wsConnect() {
-  ws = new WebSocket("ws://localhost:3000");
-  ws.onopen=()=>{ ws.send(JSON.stringify({type:"register",role:"viewer"})); document.getElementById("dot").className="dot live"; document.getElementById("connTxt").textContent="Connected"; };
-  ws.onmessage=(e)=>{
-    let msg; try{msg=JSON.parse(e.data);}catch{return;}
-    if(msg.type==="phone_list") msg.phones.forEach(p=>spawnPhone(p.id,p.color,p.name));
-    if(msg.type==="phone_join")  spawnPhone(msg.id,msg.color,msg.name);
-    if(msg.type==="phone_leave") removePhone(msg.id);
-    if(msg.type==="gyro"){
-      const p=phoneObjects.get(msg.id); if(!p) return;
-      p.tgtBeta  = Math.max(-89,Math.min(89,msg.beta ??0));
-      p.tgtGamma = Math.max(-89,Math.min(89,msg.gamma??0));
-      const el=document.getElementById("pc-"+msg.id);
-      if(el) el.textContent=`β${p.tgtBeta.toFixed(0)}° γ${p.tgtGamma.toFixed(0)}°`;
+  ws = new WebSocket('ws://localhost:3000');
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({type:'register', role:'viewer'}));
+    document.getElementById('dot').className     = 'dot live';
+    document.getElementById('connTxt').textContent = 'Connected';
+  };
+
+  ws.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+
+    if (msg.type === 'phone_list') msg.phones.forEach(p => spawnPhone(p.id, p.color, p.name));
+    if (msg.type === 'phone_join')  spawnPhone(msg.id, msg.color, msg.name);
+    if (msg.type === 'phone_leave') removePhone(msg.id);
+
+    if (msg.type === 'gyro') {
+      const p = phoneObjects.get(msg.id); if (!p) return;
+      p.tgtBeta  = Math.max(-89, Math.min(89, msg.beta  ?? 0));
+      p.tgtGamma = Math.max(-89, Math.min(89, msg.gamma ?? 0));
+      const el = document.getElementById('pc-'+msg.id);
+      if (el) el.textContent = `b${p.tgtBeta.toFixed(0)} g${p.tgtGamma.toFixed(0)}`;
     }
-    if(msg.type==="frame"){
-      const p=phoneObjects.get(msg.id); if(!p) return;
-      const img=new Image();
-      img.onload=()=>{
-        if(!p.camTex.image){
-          // First frame — build material and assign
-          p.camTex.image=img;
-          p.camTex.needsUpdate=true;
-          const camMat=new THREE.MeshBasicMaterial({map:p.camTex,side:THREE.FrontSide});
-          p.mesh._screen.material=camMat;
-          p.mesh._hasCam=true;
-          console.log("Camera feed live for phone",msg.id);
-        } else {
-          // Subsequent frames — just swap image and flag update
-          p.camTex.image=img;
-          p.camTex.needsUpdate=true;
+
+    if (msg.type === 'frame') {
+      const p = phoneObjects.get(msg.id);
+      if (!p || !msg.data || !msg.data.startsWith('data:')) return;
+
+      const isFront = (msg.facing === 'front');
+      const tex     = isFront ? p.frontTex     : p.backTex;
+      const mesh    = isFront ? p.mesh._frontMesh : p.mesh._backMesh;
+      const flag    = isFront ? 'hasFrontCam'  : 'hasBackCam';
+
+      const img = new Image();
+      img.onload = () => {
+        tex.image       = img;
+        tex.needsUpdate = true;
+        if (!p[flag]) {
+          // Replace mesh material with camera texture
+          if (mesh.material && mesh.material !== p.frontTex && mesh.material !== p.backTex) {
+            mesh.material.dispose();
+          }
+          mesh.material = new THREE.MeshBasicMaterial({
+            map:  tex,
+            side: THREE.FrontSide,
+          });
+          p[flag] = true;
+          console.log((isFront ? 'Front' : 'Back') + ' cam live for phone ' + msg.id);
         }
       };
-      img.onerror=(e)=>console.warn("Frame decode failed",e);
-      img.src=msg.data;
+      img.onerror = () => console.warn('Frame decode fail — facing:' + msg.facing + ' id:' + msg.id + ' data prefix:' + msg.data.slice(0,30));
+      img.src = msg.data;
     }
   };
-  ws.onclose=()=>{ document.getElementById("dot").className="dot err"; document.getElementById("connTxt").textContent="Reconnecting..."; setTimeout(wsConnect,2000); };
-  ws.onerror=()=>{};
+
+  ws.onclose = () => {
+    document.getElementById('dot').className     = 'dot err';
+    document.getElementById('connTxt').textContent = 'Reconnecting...';
+    setTimeout(wsConnect, 2000);
+  };
+  ws.onerror = () => {};
 }
 
-// ═══════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════
 // PHYSICS STEP
-// ═══════════════════════════════════════════════════════
-const _tmpQ  = new THREE.Quaternion();
-const _tmpV  = new THREE.Vector3();
-const _tmpV2 = new THREE.Vector3();
-const DEG    = Math.PI/180;
-
+// ════════════════════════════════════════════════════════════════
 function physicsStep(dt) {
   const ids = [...phoneObjects.keys()];
 
-  for (let i=0; i<ids.length; i++) {
+  for (let i = 0; i < ids.length; i++) {
     const p = phoneObjects.get(ids[i]);
     if (!p) continue;
 
-    // ── Target orientation from gyro ─────────────────
-    // Phone lying on back (face up) = beta≈0, gamma≈0
-    // We rotate it: X = beta, Z = -gamma
-    const tgtEuler = new THREE.Euler(
-      p.tgtBeta  * DEG,
-      0,
-      -p.tgtGamma * DEG,
-      "XYZ"
+    // ── 1. Gyro steers angular velocity (doesn't fight collisions) ──
+    // Target quaternion from phone tilt angles
+    const tgtQ = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(p.tgtBeta * DEG, 0, -p.tgtGamma * DEG, 'XYZ')
     );
-    const tgtQuat = new THREE.Quaternion().setFromEuler(tgtEuler);
 
-    // Compute angular error (shortest arc)
-    const quatError = tgtQuat.clone().multiply(p.quat.clone().conjugate());
-    // Extract axis-angle from error quaternion
-    quatError.normalize();
-    const angle = 2 * Math.acos(Math.min(1, Math.abs(quatError.w)));
-    const sinHalf = Math.sqrt(1 - quatError.w*quatError.w);
-    let torque = new THREE.Vector3(0,0,0);
-    if (sinHalf > 0.001) {
-      const axis = new THREE.Vector3(quatError.x, quatError.y, quatError.z).divideScalar(sinHalf);
-      if (quatError.w < 0) axis.negate();
-      torque = axis.multiplyScalar(angle * TORQUE_STRENGTH);
+    // Shortest-arc error quaternion current→target
+    const errQ = tgtQ.clone().multiply(p.quat.clone().conjugate()).normalize();
+    if (errQ.w < 0) { errQ.x=-errQ.x; errQ.y=-errQ.y; errQ.z=-errQ.z; errQ.w=-errQ.w; }
+
+    const sinH = Math.sqrt(Math.max(0, 1 - errQ.w * errQ.w));
+    if (sinH > 1e-4) {
+      const angle = 2 * Math.acos(Math.min(1, errQ.w));
+      const axis  = new THREE.Vector3(errQ.x, errQ.y, errQ.z).divideScalar(sinH);
+      // Desired angVel to close the gap in ~100ms
+      const desiredOmega = axis.multiplyScalar(angle / 0.10);
+      // Cap gyro authority — if spinning fast (from collision) let physics win
+      const curSpeed  = p.angVel.length();
+      const authority = Math.max(0.04, 1.0 - curSpeed / 20.0); // fade out above 20 rad/s
+      const maxRate   = 16; // rad/s max gyro can request
+      if (desiredOmega.length() > maxRate) desiredOmega.setLength(maxRate);
+      // Lerp angVel toward desired at rate proportional to authority
+      const blend = Math.min(1.0, dt * 7.0 * authority);
+      p.angVel.lerp(desiredOmega, blend);
     }
-    // Damping torque opposes angular velocity
-    torque.addScaledVector(p.angVel, -TORQUE_DAMPING);
 
-    // ── Gravity ───────────────────────────────────────
-    // Gravity direction is always world -Y
-    p.vel.y -= GRAVITY_STRENGTH * dt;
+    // ── 2. Gravity ─────────────────────────────────────────────
+    p.vel.y += GRAVITY * dt;
 
-    // Tilt also nudges linear velocity (feel of physics)
-    p.vel.x += Math.sin(-p.tgtGamma * DEG) * 5.0 * dt;
-    p.vel.z += Math.sin( p.tgtBeta  * DEG) * 5.0 * dt;
+    // ── 3. Damping (simulates air resistance) ──────────────────
+    p.vel.multiplyScalar(Math.pow(LIN_DRAG, dt * 60));
+    p.angVel.multiplyScalar(Math.pow(ANG_DRAG, dt * 60));
 
-    // ── Integrate linear ──────────────────────────────
-    p.vel.multiplyScalar(Math.pow(LINEAR_DAMPING, dt*60));
+    // ── 4. Integrate position ───────────────────────────────────
     p.pos.addScaledVector(p.vel, dt);
 
-    // ── Integrate angular ─────────────────────────────
-    p.angVel.addScaledVector(torque, dt);
-    p.angVel.multiplyScalar(Math.pow(ANGULAR_DAMPING, dt*60));
-
-    // Apply angular velocity to quaternion
-    // dq/dt = 0.5 * omega_quat * q
+    // ── 5. Integrate rotation ───────────────────────────────────
     const omegaMag = p.angVel.length();
-    if (omegaMag > 0.0001) {
-      const axis = p.angVel.clone().normalize();
-      const dq = new THREE.Quaternion().setFromAxisAngle(axis, omegaMag * dt);
-      p.quat.premultiply(dq).normalize();
+    if (omegaMag > 1e-6) {
+      p.quat.premultiply(
+        new THREE.Quaternion().setFromAxisAngle(p.angVel.clone().normalize(), omegaMag * dt)
+      ).normalize();
     }
 
-    // ── Wall collisions ───────────────────────────────
-    let bounced = false;
-    const he = HALF_EXTENTS;
-    if(p.pos.x > he.x){p.pos.x= he.x; if(p.vel.x>0){p.vel.x*=-BOUNCE_RESTITUTION; p.angVel.z+=p.vel.x*.3;} bounced=true;}
-    if(p.pos.x <-he.x){p.pos.x=-he.x; if(p.vel.x<0){p.vel.x*=-BOUNCE_RESTITUTION; p.angVel.z-=p.vel.x*.3;} bounced=true;}
-    if(p.pos.y > he.y){p.pos.y= he.y; if(p.vel.y>0){p.vel.y*=-BOUNCE_RESTITUTION; p.angVel.x+=p.vel.y*.2;} bounced=true;}
-    if(p.pos.y <-he.y){p.pos.y=-he.y; if(p.vel.y<0){p.vel.y*=-BOUNCE_RESTITUTION; p.angVel.x-=p.vel.y*.2;} bounced=true;}
-    if(p.pos.z > he.z){p.pos.z= he.z; if(p.vel.z>0){p.vel.z*=-BOUNCE_RESTITUTION; p.angVel.x+=p.vel.z*.3;} bounced=true;}
-    if(p.pos.z <-he.z){p.pos.z=-he.z; if(p.vel.z<0){p.vel.z*=-BOUNCE_RESTITUTION; p.angVel.x-=p.vel.z*.3;} bounced=true;}
-    if (bounced) { p.flashT=0.2; p.angVel.addScaledVector(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5), 1.5); }
-
-    // ── Phone-phone collision ─────────────────────────
-    for (let j=i+1; j<ids.length; j++) {
-      const p2 = phoneObjects.get(ids[j]); if(!p2) continue;
-      const diff = p.pos.clone().sub(p2.pos);
-      const dist = diff.length();
-      if (dist < 1.15 && dist > 0.001) {
-        const norm   = diff.divideScalar(dist);
-        const relVel = p.vel.clone().sub(p2.vel).dot(norm);
-        if (relVel < 0) {
-          const imp = norm.clone().multiplyScalar(-relVel * 0.8);
-          p.vel.add(imp); p2.vel.sub(imp);
-          // Transfer some angular impulse on collision
-          p.angVel.addScaledVector(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5), 2);
-          p2.angVel.addScaledVector(new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5), 2);
-          p.flashT=0.18; p2.flashT=0.18;
-        }
-        const sep = (1.15-dist)*0.5;
-        p.pos.addScaledVector(norm, sep);
-        p2.pos.subScaledVector(norm, sep);
+    // ── 6. Corner-wall collisions ───────────────────────────────
+    // For each wall, find the single deepest-penetrating corner and resolve it.
+    // The friction component of the impulse naturally causes rotation (spin on bounce).
+    for (const wall of WALLS) {
+      let maxPen = 0, deepCorner = null;
+      for (const cb of CORNERS_BODY) {
+        const wp  = bToW(cb, p.quat).add(p.pos);
+        const pen = wall.sign > 0 ? wp[wall.axis] - wall.limit : wall.limit - wp[wall.axis];
+        if (pen > maxPen) { maxPen = pen; deepCorner = cb; }
+      }
+      if (deepCorner) {
+        if (resolveCornerWall(p, deepCorner, wall)) p.flashT = Math.max(p.flashT, 0.2);
       }
     }
 
-    // ── Apply to mesh ─────────────────────────────────
+    // ── 7. Phone–phone collisions ───────────────────────────────
+    for (let j = i+1; j < ids.length; j++) {
+      const p2 = phoneObjects.get(ids[j]); if (!p2) continue;
+      const diff = p.pos.clone().sub(p2.pos);
+      const dist = diff.length();
+      const minD = 1.15;
+      if (dist >= minD || dist < 1e-4) continue;
+
+      const norm   = diff.divideScalar(dist);
+      const relVel = p.vel.clone().sub(p2.vel).dot(norm);
+      if (relVel < 0) {
+        const mEff = MASS / 2;
+        const jn   = -mEff * (1 + RESTITUTION) * relVel;
+        const imp  = norm.clone().multiplyScalar(jn);
+        p.vel.addScaledVector(imp,   1/MASS);
+        p2.vel.addScaledVector(imp, -1/MASS);
+        // Angular response at approximate contact points
+        const r1 = norm.clone().multiplyScalar( 0.5);
+        const r2 = norm.clone().multiplyScalar(-0.5);
+        applyAngImpulse(p,  r1.cross(imp));
+        applyAngImpulse(p2, r2.cross(imp.clone().negate()));
+        p.flashT  = Math.max(p.flashT,  0.18);
+        p2.flashT = Math.max(p2.flashT, 0.18);
+      }
+      const sep = (minD - dist) * 0.5;
+      p.pos.addScaledVector(norm,  sep);
+      p2.pos.addScaledVector(norm, -sep);
+    }
+
+    // ── 8. Write back to Three.js mesh ──────────────────────────
     p.mesh.position.copy(p.pos);
     p.mesh.quaternion.copy(p.quat);
 
-    // Shadow blob on floor
+    // Shadow blob follows x,z but stays on floor
     if (p.mesh._blob) {
-      const floorY = -he.y + 0.01;
-      p.mesh._blob.position.set(p.pos.x, floorY, p.pos.z);
-      const heightAbove = (p.pos.y - (-he.y)) / (he.y*2);
-      const sc = 0.5 + heightAbove * 0.8;
-      p.mesh._blob.scale.setScalar(sc);
-      p.mesh._blob.material.opacity = 0.4 - heightAbove * 0.3;
+      p.mesh._blob.position.set(p.pos.x, -ROOM_HALF.y + 0.01, p.pos.z);
+      const t = (p.pos.y + ROOM_HALF.y) / (ROOM_HALF.y * 2);
+      p.mesh._blob.scale.setScalar(0.4 + t * 0.9);
+      p.mesh._blob.material.opacity = 0.38 - t * 0.28;
     }
 
-    // Flash & glow
+    // Edge glow / flash
     p.flashT = Math.max(0, p.flashT - dt);
-    const flash = p.flashT > 0 ? p.flashT/0.2 : 0;
-    const idle  = 0.55 + Math.sin(Date.now()*.0015 + i*1.4)*0.15;
-    p.mesh._edgeMat.opacity = idle + flash*0.45;
-    if (!p.mesh._hasCam) {
-      const speed = p.angVel.length() + p.vel.length()*0.1;
-      const col   = hexToColor(p.color);
-      p.mesh._screenMat.emissive = col.clone().multiplyScalar(0.12 + Math.min(speed/15,1)*0.45 + flash*0.3);
+    const flash = p.flashT / 0.2;
+    const idle  = 0.55 + Math.sin(performance.now() * 0.0015 + i * 1.4) * 0.15;
+    p.mesh._edgeMat.opacity = idle + flash * 0.45;
+
+    if (!p.hasFrontCam) {
+      const speed = p.angVel.length() + p.vel.length() * 0.1;
+      const col   = hexToCol(p.color);
+      p.mesh._frontDefaultMat.emissive = col.clone().multiplyScalar(
+        0.12 + Math.min(speed/12, 1) * 0.45 + flash * 0.3
+      );
     }
   }
 }
 
-// ═══════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════
 // RENDER LOOP
-// ═══════════════════════════════════════════════════════
-let lastT=performance.now(), fFrames=0, fTimer=0;
+// ════════════════════════════════════════════════════════════════
+let lastT = performance.now(), fF = 0, fT = 0;
 
 function animate() {
   requestAnimationFrame(animate);
-  const now=performance.now();
-  const dt=Math.min((now-lastT)/1000, 0.05);
-  lastT=now;
-  fFrames++; fTimer+=dt;
-  if(fTimer>.7){document.getElementById("fps").textContent=Math.round(fFrames/fTimer)+" fps";fFrames=0;fTimer=0;}
+  const now = performance.now();
+  const dt  = Math.min((now - lastT) / 1000, 0.04);
+  lastT = now;
+  fF++; fT += dt;
+  if (fT > 0.7) {
+    document.getElementById('fps').textContent = Math.round(fF/fT) + ' fps';
+    fF = 0; fT = 0;
+  }
 
-  // Animate neon lights
-  neonLights.forEach((l,i)=>{
-    const a=(now*.00035)+(i/neonLights.length)*Math.PI*2;
-    l.position.set(Math.cos(a)*8, 2+Math.sin(now*.0009)*1.5, Math.sin(a)*8);
-    l.intensity=1.4+Math.sin(now*.0025+i)*.5;
+  neonLights.forEach((l, i) => {
+    const a = (now * 0.00035) + (i / neonLights.length) * Math.PI * 2;
+    l.position.set(Math.cos(a)*8, 2 + Math.sin(now*0.0009)*1.5, Math.sin(a)*8);
+    l.intensity = 1.4 + Math.sin(now*0.0025 + i) * 0.5;
   });
 
   physicsStep(dt);
-  renderer.render(scene, cam3d);
+  renderer.render(scene, camera);
 }
 
 wsConnect();
